@@ -59,12 +59,14 @@ async function resolveTrack(query) {
   const fileId = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   const outputTemplate = path.join(TEMP_DIR, `${fileId}.%(ext)s`);
 
+  const target = /^https?:\/\//i.test(query) ? query : `ytsearch1:${query}`;
   const args = [
     '--no-playlist',
+    '--js-runtimes', 'deno',
     '-f', 'bestaudio/best',
     '-o', outputTemplate,
     '--print', 'after_move:filepath',
-    query,
+    target,
   ];
 
   const { stdout, stderr } = await execFileAsync('yt-dlp', args, { windowsHide: true, maxBuffer: 10 * 1024 * 1024 });
@@ -95,6 +97,18 @@ async function createResource(track) {
   return resource;
 }
 
+process.on('uncaughtException', error => {
+  if (error?.message?.includes('IP discovery')) {
+    console.error('Voice IP discovery failed; retrying voice connection:', error.message);
+  } else {
+    console.error('Uncaught process error:', error);
+  }
+});
+
+process.on('unhandledRejection', error => {
+  console.error('Unhandled promise rejection:', error);
+});
+
 async function ensureConnection(interaction) {
   if (!interaction.guild) throw new Error('Příkaz lze použít pouze na serveru');
   const member = interaction.member;
@@ -112,7 +126,18 @@ async function ensureConnection(interaction) {
     });
   }
 
-  await entersState(connection, VoiceConnectionStatus.Ready, 20_000);
+  connection.on('error', error => {
+    console.error(`Voice connection error in guild ${interaction.guildId}:`, error.message);
+  });
+
+  try {
+    await entersState(connection, VoiceConnectionStatus.Ready, 20_000);
+  } catch (error) {
+    if (error?.message?.includes('IP discovery')) {
+      connection.destroy();
+    }
+    throw error;
+  }
   return connection;
 }
 
@@ -277,8 +302,9 @@ client.on(Events.InteractionCreate, async interaction => {
       }
     }
   } catch (error) {
-    console.error(error);
-    const message = 'Příkaz selhal kvůli interní nebo voice chybě.';
+    console.error('Interaction error:', error);
+    const detail = error?.message ? ` Chyba: ${error.message}` : '';
+    const message = `Příkaz selhal kvůli interní nebo voice chybě.${detail}`;
     if (interaction.deferred || interaction.replied) await interaction.editReply(message).catch(() => {});
     else await interaction.reply({ content: message, ephemeral: true }).catch(() => {});
   }

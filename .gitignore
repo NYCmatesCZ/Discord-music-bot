@@ -10,6 +10,8 @@ venv/
 
 # Node.js
 node_modules/
+node-no-lavalink/.env
+node-no-lavalink/node_modules/
 dist/
 build/
 
