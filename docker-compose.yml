@@ -1,0 +1,42 @@
+services:
+  lavalink:
+    image: ghcr.io/lavalink-devs/lavalink:4
+    container_name: discord-lavalink
+    restart: unless-stopped
+    environment:
+      JAVA_TOOL_OPTIONS: "-Xmx512m -Xms128m"
+      LAVALINK_PASSWORD: "${LAVALINK_PASSWORD}"
+    volumes:
+      - ./application.yml:/opt/Lavalink/application.yml:ro
+    networks:
+      - music-network
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -T 5 -O /dev/null --header="Authorization: ${LAVALINK_PASSWORD}" http://127.0.0.1:2333/v4/info || exit 1
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    mem_limit: 650m
+
+  bot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: discord-music-bot
+    restart: unless-stopped
+    environment:
+      DISCORD_TOKEN: "${DISCORD_TOKEN}"
+      GUILD_ID: "${GUILD_ID:-}"
+      LAVALINK_URI: "http://lavalink:2333"
+      LAVALINK_PASSWORD: "${LAVALINK_PASSWORD}"
+    depends_on:
+      lavalink:
+        condition: service_healthy
+    networks:
+      - music-network
+    mem_limit: 256m
+
+networks:
+  music-network:

@@ -1,0 +1,29 @@
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv*/
+venv/
+
+# Node.js
+node_modules/
+dist/
+build/
+
+# Runtime downloads and Lavalink
+Lavalink.jar
+temurin21/
+temurin21.zip
+temp/
+plugins/
+logs/
+*.log
+
+# Editors and OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
